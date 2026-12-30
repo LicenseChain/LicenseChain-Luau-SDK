@@ -33,23 +33,23 @@ function Utils.md5(input)
 	end
 	
 	local function leftRotate(value, amount)
-		return ((value << amount) | (value >> (32 - amount))) % 0x100000000
+		return bit32.bor(bit32.lshift(value, amount), bit32.rshift(value, 32 - amount)) % 0x100000000
 	end
 	
 	local function f(x, y, z)
-		return (x & y) | (~x & z)
+		return bit32.bor(bit32.band(x, y), bit32.band(bit32.bnot(x), z))
 	end
 	
 	local function g(x, y, z)
-		return (x & z) | (y & ~z)
+		return bit32.bor(bit32.band(x, z), bit32.band(y, bit32.bnot(z)))
 	end
 	
 	local function h(x, y, z)
-		return x ~ y ~ z
+		return bit32.bxor(x, y, z)
 	end
 	
 	local function i(x, y, z)
-		return y ~ (x | ~z)
+		return bit32.bxor(y, bit32.bor(x, bit32.bnot(z)))
 	end
 	
 	-- Convert string to bytes
@@ -84,12 +84,12 @@ function Utils.md5(input)
 		local w = {}
 		for i = 0, 15 do
 			local j = chunk + i * 4 + 1
-			w[i] = bytes[j] + (bytes[j + 1] << 8) + (bytes[j + 2] << 16) + (bytes[j + 3] << 24)
+			w[i] = bytes[j] + bit32.lshift(bytes[j + 1], 8) + bit32.lshift(bytes[j + 2], 16) + bit32.lshift(bytes[j + 3], 24)
 		end
 		
 		-- Extend the 16 32-bit words into 80 32-bit words
 		for i = 16, 79 do
-			w[i] = leftRotate(w[i - 3] ~ w[i - 8] ~ w[i - 14] ~ w[i - 16], 1)
+			w[i] = leftRotate(bit32.bxor(w[i - 3], w[i - 8], w[i - 14], w[i - 16]), 1)
 		end
 		
 		-- Initialize hash value for this chunk
@@ -150,7 +150,7 @@ function Utils.sha256(input)
 	end
 	
 	local function rightRotate(value, amount)
-		return ((value >> amount) | (value << (32 - amount))) % 0x100000000
+		return bit32.bor(bit32.rshift(value, amount), bit32.lshift(value, 32 - amount)) % 0x100000000
 	end
 	
 	-- Convert string to bytes
@@ -185,13 +185,13 @@ function Utils.sha256(input)
 		local w = {}
 		for i = 0, 15 do
 			local j = chunk + i * 4 + 1
-			w[i] = bytes[j] + (bytes[j + 1] << 8) + (bytes[j + 2] << 16) + (bytes[j + 3] << 24)
+			w[i] = bytes[j] + bit32.lshift(bytes[j + 1], 8) + bit32.lshift(bytes[j + 2], 16) + bit32.lshift(bytes[j + 3], 24)
 		end
 		
 		-- Extend the 16 32-bit words into 64 32-bit words
 		for i = 16, 63 do
-			local s0 = rightRotate(w[i - 15], 7) ~ rightRotate(w[i - 15], 18) ~ (w[i - 15] >> 3)
-			local s1 = rightRotate(w[i - 2], 17) ~ rightRotate(w[i - 2], 19) ~ (w[i - 2] >> 10)
+			local s0 = bit32.bxor(rightRotate(w[i - 15], 7), rightRotate(w[i - 15], 18), bit32.rshift(w[i - 15], 3))
+			local s1 = bit32.bxor(rightRotate(w[i - 2], 17), rightRotate(w[i - 2], 19), bit32.rshift(w[i - 2], 10))
 			w[i] = (w[i - 16] + s0 + w[i - 7] + s1) % 0x100000000
 		end
 		
@@ -200,11 +200,11 @@ function Utils.sha256(input)
 		
 		-- Main loop
 		for i = 0, 63 do
-			local s1 = rightRotate(e, 6) ~ rightRotate(e, 11) ~ rightRotate(e, 25)
-			local ch = (e & f) ~ (~e & g)
+			local s1 = bit32.bxor(rightRotate(e, 6), rightRotate(e, 11), rightRotate(e, 25))
+			local ch = bit32.bxor(bit32.band(e, f), bit32.band(bit32.bnot(e), g))
 			local temp1 = (h_val + s1 + ch + k[i + 1] + w[i]) % 0x100000000
-			local s0 = rightRotate(a, 2) ~ rightRotate(a, 13) ~ rightRotate(a, 22)
-			local maj = (a & b) ~ (a & c) ~ (b & c)
+			local s0 = bit32.bxor(rightRotate(a, 2), rightRotate(a, 13), rightRotate(a, 22))
+			local maj = bit32.bxor(bit32.band(a, b), bit32.band(a, c), bit32.band(b, c))
 			local temp2 = (s0 + maj) % 0x100000000
 			
 			h_val = g
@@ -263,8 +263,8 @@ function Utils.hmacSha256(message, key)
 	local outerPad = ""
 	
 	for i = 1, 64 do
-		innerPad = innerPad .. string.char(string.byte(key, i) ~ 0x36)
-		outerPad = outerPad .. string.char(string.byte(key, i) ~ 0x5c)
+		innerPad = innerPad .. string.char(bit32.bxor(string.byte(key, i), 0x36))
+		outerPad = outerPad .. string.char(bit32.bxor(string.byte(key, i), 0x5c))
 	end
 	
 	-- Calculate inner hash
@@ -290,7 +290,7 @@ function Utils.hash(input)
 	-- Simple hash function for non-cryptographic purposes
 	local hash = 0
 	for i = 1, #input do
-		hash = ((hash << 5) - hash + string.byte(input, i)) % 0x100000000
+		hash = (bit32.lshift(hash, 5) - hash + string.byte(input, i)) % 0x100000000
 	end
 	
 	return string.format("%08x", hash)
@@ -373,12 +373,12 @@ function Utils.base64Encode(input)
 		local b2 = bytes[i + 1] or 0
 		local b3 = bytes[i + 2] or 0
 		
-		local combined = (b1 << 16) + (b2 << 8) + b3
+		local combined = bit32.lshift(b1, 16) + bit32.lshift(b2, 8) + b3
 		
-		local c1 = (combined >> 18) & 0x3F
-		local c2 = (combined >> 12) & 0x3F
-		local c3 = (combined >> 6) & 0x3F
-		local c4 = combined & 0x3F
+		local c1 = bit32.band(bit32.rshift(combined, 18), 0x3F)
+		local c2 = bit32.band(bit32.rshift(combined, 12), 0x3F)
+		local c3 = bit32.band(bit32.rshift(combined, 6), 0x3F)
+		local c4 = bit32.band(combined, 0x3F)
 		
 		result = result .. string.sub(charset, c1 + 1, c1 + 1)
 		result = result .. string.sub(charset, c2 + 1, c2 + 1)
@@ -413,11 +413,11 @@ function Utils.base64Decode(input)
 		local c3 = string.find(charset, string.sub(input, i + 2, i + 2)) - 1
 		local c4 = string.find(charset, string.sub(input, i + 3, i + 3)) - 1
 		
-		local combined = (c1 << 18) + (c2 << 12) + (c3 << 6) + c4
+		local combined = bit32.lshift(c1, 18) + bit32.lshift(c2, 12) + bit32.lshift(c3, 6) + c4
 		
-		local b1 = (combined >> 16) & 0xFF
-		local b2 = (combined >> 8) & 0xFF
-		local b3 = combined & 0xFF
+		local b1 = bit32.band(bit32.rshift(combined, 16), 0xFF)
+		local b2 = bit32.band(bit32.rshift(combined, 8), 0xFF)
+		local b3 = bit32.band(combined, 0xFF)
 		
 		result = result .. string.char(b1)
 		if c3 ~= 64 then

@@ -238,6 +238,11 @@ local user = client:getCurrentUser()
 -- Validate a license
 local success, license = client:validateLicense(licenseKey)
 
+-- Bind this device before verify when the product requires explicit activation
+local activated, activation = client:activate(licenseKey)
+-- Release that device with the activationToken from activate()
+local released, deactivation = client:deactivate(licenseKey, activation.activationToken)
+
 -- Get user's licenses
 local success, licenses = client:getUserLicenses()
 

@@ -291,6 +291,55 @@ function LicenseChainClient:validateLicense(licenseKey)
 end
 
 --[[
+	Bind this device with POST /licenses/activate.
+	Retrying the same key and device returns the same activationToken.
+
+	@param licenseKey string - License key
+	@param hwuid string? - Hardware ID. Defaults to getHardwareId().
+	@param label string? - Optional device label
+	@return boolean success
+	@return table result - Activation data or error
+]]
+function LicenseChainClient:activate(licenseKey, hwuid, label)
+	if not licenseKey or type(licenseKey) ~= "string" or string.match(licenseKey, "^%s*$") then
+		return false, Error.new(Error.Types.INVALID_INPUT, "license_key cannot be empty")
+	end
+	local body = { key = licenseKey }
+	if hwuid and type(hwuid) == "string" and string.match(hwuid, "%S") then
+		body.hwuid = string.gsub(hwuid, "^%s*(.-)%s*$", "%1")
+	else
+		body.hwuid = self:getHardwareId()
+	end
+	if label and type(label) == "string" and string.match(label, "%S") then
+		body.label = string.gsub(label, "^%s*(.-)%s*$", "%1")
+	end
+	return self:_makeRequest("POST", "/licenses/activate", body)
+end
+
+--[[
+	Release a device activated by activate(), using its activationToken.
+
+	@param licenseKey string - License key
+	@param activationToken string - Token returned by activate()
+	@param hwuid string? - Optional hardware ID
+	@return boolean success
+	@return table result - Deactivation data or error
+]]
+function LicenseChainClient:deactivate(licenseKey, activationToken, hwuid)
+	if not licenseKey or type(licenseKey) ~= "string" or string.match(licenseKey, "^%s*$") then
+		return false, Error.new(Error.Types.INVALID_INPUT, "license_key cannot be empty")
+	end
+	if not activationToken or type(activationToken) ~= "string" or string.match(activationToken, "^%s*$") then
+		return false, Error.new(Error.Types.INVALID_INPUT, "activation_token cannot be empty")
+	end
+	local body = { key = licenseKey, activationToken = activationToken }
+	if hwuid and type(hwuid) == "string" and string.match(hwuid, "%S") then
+		body.hwuid = string.gsub(hwuid, "^%s*(.-)%s*$", "%1")
+	end
+	return self:_makeRequest("POST", "/licenses/deactivate", body)
+end
+
+--[[
 	Get user's licenses
 	
 	@return boolean success - Whether request was successful
