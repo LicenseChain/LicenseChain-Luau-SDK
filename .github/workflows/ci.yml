@@ -16,6 +16,14 @@ jobs:
           node-version: "20"
       - name: Validate package metadata
         run: node -e "const p=require('./package.json'); if(!p.version) process.exit(1); console.log('ok', p.version)"
+      - name: Install Luau
+        run: |
+          curl -fsSL -o /tmp/luau.zip https://github.com/luau-lang/luau/releases/download/0.751/luau-ubuntu.zip
+          unzip -qo /tmp/luau.zip -d /tmp/luau
+          bin=$(find /tmp/luau -type f -name luau | head -n 1)
+          sudo install -m 0755 "$bin" /usr/local/bin/luau
+      - name: Run activation helper check
+        run: python3 tests/run_activation_helpers.py
       - name: Check Wally version sync
         run: |
           node -e "
