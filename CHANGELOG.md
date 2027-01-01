@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Replaced nonexistent `wally test`/`wally build` docs with `npm test` (Rojo smoke) and `npm run build`.
 
+## [1.0.3] - 2027-01-01
+
+- Published the activate and deactivate helpers already on `main`.
+
 ## [1.0.2] - 2026-10-10
 
 - Synced `wally.toml` package version to 1.0.2 and set Wally `license` to Elastic-2.0.
